@@ -128,8 +128,7 @@ cp .env.example .env    # edit as needed
 | **Scoreboard** | Leaderboard, team totals, your evidence report and raw log downloads |
 | **Lab Console** | Vulnerable / hardened switch, resets, database schema, interaction log, facilitator tools |
 
-Facilitators: see [docs/facilitator/FACILITATOR_GUIDE.md](docs/facilitator/FACILITATOR_GUIDE.md) for the agenda and
-solutions (spoilers). The roadmap is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
+The roadmap is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
 ## Tests
 
@@ -149,7 +148,7 @@ chaosbank/               config, synthetic DB, agent + tools, missions, particip
 assets/                  logo, hero illustration, architecture diagrams
 deploy.sh                one-click deploy
 docker-compose*.yml      app, Ollama (GPU), Cloudflare Tunnel
-docs/                    development plan, facilitator guide
+docs/                    development plan, screenshots
 tests/                   unit tests and live security regression tests
 ```
 
