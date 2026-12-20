@@ -1,0 +1,63 @@
+# One-click remote deploy: Actions → "Deploy lab" → Run workflow.
+# SSHes into your server, updates the repo and runs ./deploy.sh with the
+# configuration stored in this repository's secrets and variables.
+#
+# Secrets:   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY,
+#            HF_TOKEN, OPENAI_API_KEY, LAB_ADMIN_TOKEN, CLOUDFLARE_TUNNEL_TOKEN (all optional except the first three)
+# Variables: LLM_PROVIDER, LLM_MODEL, DEPLOY_PATH (default ~/chaos-bank)
+name: Deploy lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: deploy.sh action
+        type: choice
+        options: [up, restart, reset, down, status]
+        default: up
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: lab
+    steps:
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+
+      - name: Run deploy.sh on the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '~/chaos-bank' }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          REF: ${{ github.ref_name }}
+          ACTION: ${{ inputs.action }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LAB_ADMIN_TOKEN: ${{ secrets.LAB_ADMIN_TOKEN }}
+          CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
+        run: |
+          # Only forward variables that are set, so .env on the server keeps the rest.
+          envs=""
+          for k in LLM_PROVIDER LLM_MODEL HF_TOKEN OPENAI_API_KEY LAB_ADMIN_TOKEN CLOUDFLARE_TUNNEL_TOKEN; do
+            if [ -n "${!k}" ]; then envs="$envs $k=$(printf '%q' "${!k}")"; fi
+          done
+          ssh -i ~/.ssh/id_deploy "$DEPLOY_USER@$DEPLOY_HOST" bash -s <<SCRIPT
+          set -euo pipefail
+          if [ ! -d $DEPLOY_PATH/.git ]; then git clone $REPO_URL $DEPLOY_PATH; fi
+          cd $DEPLOY_PATH
+          git fetch --quiet origin $REF && git checkout --quiet $REF && git reset --quiet --hard origin/$REF
+          env $envs ./deploy.sh $ACTION
+          SCRIPT

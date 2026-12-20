@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 72" width="360" height="72" role="img" aria-label="Chaos Bank International">
+  <defs>
+    <linearGradient id="cbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(4 4)">
+    <rect width="64" height="64" rx="17" fill="url(#cbg)"/>
+    <path d="M46 21A17 17 0 1 0 46 45" fill="none" stroke="#0B1020" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M37 14 28 33h10l-9 20" fill="none" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="84" y="38" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="28" font-weight="800" fill="#F4F5FB" letter-spacing="-0.5">Chaos Bank</text>
+  <text x="85" y="60" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#A78BFA" letter-spacing="4.2">INTERNATIONAL</text>
+</svg>

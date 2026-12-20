@@ -1,0 +1,12 @@
+# NVIDIA GPU access for the bundled Ollama container.
+# Requires the NVIDIA driver and nvidia-container-toolkit on the host
+# (deploy.sh installs the toolkit on Ubuntu/Debian when needed).
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
