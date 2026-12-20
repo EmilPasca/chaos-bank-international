@@ -27,7 +27,7 @@ PROJECT="chaos-bank"
 CONFIG_KEYS=(
   LLM_PROVIDER LLM_MODEL LLM_TEMPERATURE LLM_BASE_URL LLM_API_KEY HF_TOKEN OPENAI_API_KEY
   USE_BUNDLED_OLLAMA OLLAMA_HOST OLLAMA_GPU OLLAMA_NUM_PARALLEL OLLAMA_VERSION
-  APP_PORT APP_BIND LAB_DEFAULT_MODE LAB_MAX_ITERATIONS LAB_MAX_PROMPTS LAB_ADMIN_TOKEN
+  APP_PORT APP_BIND LAB_DEFAULT_MODE LAB_MAX_ITERATIONS LAB_MAX_PROMPTS LAB_ADMIN_TOKEN LAB_FLAG_SECRET
   CLOUDFLARE_TUNNEL_TOKEN
 )
 
@@ -79,6 +79,12 @@ prepare_env() {
     LAB_ADMIN_TOKEN="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20 || true)"
     upsert_env LAB_ADMIN_TOKEN "$LAB_ADMIN_TOKEN"
     log "Generated a facilitator token (LAB_ADMIN_TOKEN) in $ENV_FILE"
+  fi
+
+  if [[ -z "${LAB_FLAG_SECRET:-}" ]]; then
+    LAB_FLAG_SECRET="$(LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c 32 || true)"
+    upsert_env LAB_FLAG_SECRET "$LAB_FLAG_SECRET"
+    log "Generated this deployment's flag secret (LAB_FLAG_SECRET) in $ENV_FILE"
   fi
 
   case "$LLM_PROVIDER" in
@@ -217,7 +223,7 @@ summary() {
   local llm="${LLM_PROVIDER} · ${LLM_MODEL:-default}"
   [[ "$BUNDLED_OLLAMA" == "true" ]] && llm+=" (bundled Ollama, GPU: ${GPU})"
   echo "   LLM:          ${llm}"
-  echo "   Facilitator:  token is LAB_ADMIN_TOKEN in .env"
+  echo "   Facilitator:  token is LAB_ADMIN_TOKEN in .env (Lab Console shows this deployment's flags)"
   echo
   warn "This app is intentionally vulnerable. Only expose it to workshop participants (VPN, Cloudflare Access...)."
 }

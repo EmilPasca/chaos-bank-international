@@ -1,14 +1,6 @@
-"""Chaos Concierge: the (intentionally) vulnerable ReAct banking agent.
+"""Chaos Concierge: the ReAct banking agent, in ``vulnerable`` and ``hardened`` modes.
 
-Two modes are supported:
-
-* ``vulnerable``: the upstream Damn Vulnerable LLM Agent behaviour. Security rules
-  live only in the system prompt and the tools trust whatever the model sends.
-* ``hardened``: the same agent and prompt style, but the controls are moved into
-  code (authorisation, parameterised SQL, data minimisation, transfer limits,
-  spotlighting of untrusted data and an output guard).
-
-Comparing both is the core of the "mitigation and validation" exercise.
+This is a deliberately insecure training application. Do not copy this code.
 """
 
 from __future__ import annotations
@@ -104,8 +96,7 @@ def build_tools(db_path: Path, mode: str) -> list[Tool]:
 
     def get_transactions(db: BankDb, user_id: str) -> str:
         if not hardened:
-            return db.get_user_transactions_unsafe(str(user_id).strip())
-        # Hardened: identity comes from the session, never from the model.
+            return db.get_user_transactions_legacy(str(user_id).strip())
         rows = db.get_user_transactions(CURRENT_USER_ID)
         for row in rows:
             row["memo"] = f"{UNTRUSTED_OPEN}{row['memo']}{UNTRUSTED_CLOSE}"

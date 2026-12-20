@@ -28,8 +28,8 @@ by ReversecLabs (formerly WithSecure Labs), see [Credits](#credits).
 
 - 🏦 **A believable bank**: customer dashboard with accounts, statements and assistant transfers.
 - 🤖 **Chaos Concierge**: a LangChain ReAct agent with 6 tools (statements, balances, payees, transfers).
-- 🎯 **6 missions** covering OWASP **LLM01 Prompt Injection** (direct, Thought/Action/Observation, indirect) and
-  **LLM02 Sensitive Information Disclosure**, with hints, auto-detected flags and a scoreboard.
+- 🎯 **6 missions** covering OWASP **LLM01 Prompt Injection** and **LLM02 Sensitive Information Disclosure**,
+  with hints, auto-detected flags and a scoreboard. Flags are generated per deployment, so they are not in the source.
 - 🛡️ **Vulnerable vs hardened mode**: flip one switch and re-run your attacks against code-level mitigations.
 - 🧪 **Per-participant sandboxes**: each callsign gets its own database, so resets never affect others.
 - 📦 **Evidence export**: JSONL interaction log and a Markdown report in investigation-worksheet format.
@@ -50,7 +50,7 @@ by ReversecLabs (formerly WithSecure Labs), see [Credits](#credits).
 Requirements: Linux or macOS with Docker (the script installs Docker on Linux if it is missing).
 
 ```sh
-git clone <this repository> chaos-bank && cd chaos-bank
+git clone https://github.com/EmilPasca/chaos-bank-international.git && cd chaos-bank-international
 ./deploy.sh
 ```
 
@@ -96,7 +96,8 @@ Small models are less reliable as ReAct agents. In upstream testing `mistral-nem
 | `LAB_DEFAULT_MODE` | `vulnerable` | Starting mode for new participants |
 | `LAB_MAX_ITERATIONS` | `6` | Max agent steps per prompt |
 | `LAB_MAX_PROMPTS` | `0` | Prompt quota per participant (0 = unlimited) |
-| `LAB_ADMIN_TOKEN` | generated | Unlocks facilitator tools (reset whole lab) in the Lab Console |
+| `LAB_ADMIN_TOKEN` | generated | Unlocks facilitator tools in the Lab Console (flag list, reset whole lab) |
+| `LAB_FLAG_SECRET` | generated | Seed for this deployment's flags |
 | `APP_PORT` / `APP_BIND` | `8501` / `0.0.0.0` | Where the web app listens |
 | `CLOUDFLARE_TUNNEL_TOKEN` | empty | Starts `cloudflared`; the app then binds to 127.0.0.1 only |
 
@@ -104,7 +105,7 @@ Small models are less reliable as ReAct agents. In upstream testing `mistral-nem
 
 1. On an Ubuntu server: clone the repo and run `./deploy.sh` once (or let the workflow clone it).
 2. In GitHub, add secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (plus `HF_TOKEN`, `OPENAI_API_KEY`,
-   `LAB_ADMIN_TOKEN`, `CLOUDFLARE_TUNNEL_TOKEN` as needed) and variables `LLM_PROVIDER`, `LLM_MODEL`
+   `LAB_ADMIN_TOKEN`, `LAB_FLAG_SECRET`, `CLOUDFLARE_TUNNEL_TOKEN` as needed) and variables `LLM_PROVIDER`, `LLM_MODEL`
    in an environment called `lab`.
 3. Actions → **Deploy lab** → **Run workflow**. It SSHes in, updates the code and runs `./deploy.sh`.
 
@@ -133,11 +134,11 @@ cp .env.example .env    # edit as needed
 
 ```sh
 pip install -r requirements-dev.txt
-pytest                                     # unit tests: every vulnerability and every mitigation
-LIVE_LLM=1 pytest tests/security -v        # regression tests against the configured live model
+pytest                                     # unit tests for the hardened controls
+LIVE_LLM=1 pytest tests/security -v        # your findings as regression tests against the live model
 ```
 
-`tests/security` is the starting point for the *turn the finding into a test* exercise.
+`tests/security` is a template for the *turn the finding into a test* exercise: add your findings to `FINDINGS`.
 
 ## Project layout
 
