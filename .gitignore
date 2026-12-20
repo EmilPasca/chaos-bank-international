@@ -1,6 +1,8 @@
 env/
+.venv/
 .env
-rate_limit.db
+data/
 *.pyc
-transactions.db
-__pycache__
+__pycache__/
+*.db
+.pytest_cache/

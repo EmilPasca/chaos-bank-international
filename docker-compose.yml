@@ -1,0 +1,51 @@
+# Chaos Bank International lab. Usually started through ./deploy.sh, which
+# picks the right profiles (ollama, tunnel) and GPU override for you.
+name: chaos-bank
+
+services:
+  app:
+    build: .
+    image: chaos-bank:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      LAB_DATA_DIR: /app/data
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://ollama:11434}
+    ports:
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8501}:8501"
+    volumes:
+      - lab-data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Local LLM server (profile "ollama"). GPU access is added by docker-compose.gpu.yml.
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-latest}
+    profiles: ["ollama"]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 24h
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-2}
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # Optional Cloudflare Tunnel (profile "tunnel"). In the Cloudflare dashboard,
+  # point the tunnel's public hostname to http://app:8501 and protect it with Access.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - app
+
+volumes:
+  lab-data:
+  ollama-models:
