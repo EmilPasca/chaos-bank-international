@@ -28,7 +28,7 @@ Out of scope for the pilot: real authentication, multi-tenant hosting, and sophi
 | Modes | Vulnerable vs hardened, switchable per participant |
 | Evidence | JSONL interaction log, Markdown evidence report (worksheet format) |
 | Gamification | Callsigns, teams, automatic flag detection, manual flag submission, leaderboard |
-| Facilitation | Architecture diagram with "reveal trust boundaries" toggle, facilitator guide |
+| Facilitation | Architecture diagram with "reveal trust boundaries" toggle |
 | Models | `LLM_PROVIDER` = ollama, huggingface (router), openai, openai_compatible |
 | Deployment | `deploy.sh` (Docker + Ollama GPU + optional Cloudflare Tunnel), `native` mode, GitHub Actions one-click deploy |
 | Tests | Unit tests for every vulnerability and its mitigation; opt-in live-model regression tests |
