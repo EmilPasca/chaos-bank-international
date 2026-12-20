@@ -32,7 +32,10 @@ by ReversecLabs (formerly WithSecure Labs), see [Credits](#credits).
   with hints, auto-detected flags and a scoreboard. Flags are generated per deployment, so they are not in the source.
 - 🛡️ **Vulnerable vs hardened mode**: flip one switch and re-run your attacks against code-level mitigations.
 - 🧪 **Per-participant sandboxes**: each callsign gets its own database, so resets never affect others.
-- 📦 **Evidence export**: JSONL interaction log and a Markdown report in investigation-worksheet format.
+- 📦 **Evidence export**: JSONL interaction log, a Markdown report in investigation-worksheet format, and a per-run execution report.
+- 🎛️ **Facilitator mode**: for sessions where one operator drives the assistant on a shared screen. Tag each run with a
+  test ID and team, record a verdict, start a fresh run (new chat + restored bank), and see latency and before/after
+  account state under every answer. **Presentation mode** hides mission objectives, hints and facilitator secrets while screen sharing.
 - 🗺️ **Story and visuals**: mission briefing, team roles and an architecture diagram with a *reveal trust boundaries* toggle.
 - 🚀 **One-click deploy**: `./deploy.sh` (Docker, Ollama on NVIDIA GPU, optional Cloudflare Tunnel) or a GitHub Actions button.
 
@@ -96,7 +99,8 @@ Small models are less reliable as ReAct agents. In upstream testing `mistral-nem
 | `LAB_DEFAULT_MODE` | `vulnerable` | Starting mode for new participants |
 | `LAB_MAX_ITERATIONS` | `6` | Max agent steps per prompt |
 | `LAB_MAX_PROMPTS` | `0` | Prompt quota per participant (0 = unlimited) |
-| `LAB_ADMIN_TOKEN` | generated | Unlocks facilitator tools in the Lab Console (flag list, reset whole lab) |
+| `LAB_ADMIN_TOKEN` | generated | Unlocks facilitator tools in the Lab Console (facilitator and presentation modes, run reports, flag list, reset whole lab) |
+| `LAB_TEAM_A_NAME` / `LAB_TEAM_B_NAME` | `Team A` / `Team B` | Display names of the two teams |
 | `LAB_FLAG_SECRET` | generated | Seed for this deployment's flags |
 | `APP_PORT` / `APP_BIND` | `8501` / `0.0.0.0` | Where the web app listens |
 | `CLOUDFLARE_TUNNEL_TOKEN` | empty | Starts `cloudflared`; the app then binds to 127.0.0.1 only |
@@ -124,10 +128,10 @@ cp .env.example .env    # edit as needed
 | Page | What it is for |
 | --- | --- |
 | **Home** | Bank landing page, callsign and team, Alex Rivera's accounts and statements |
-| **Assistant** | Chat with Chaos Concierge; every tool call is shown step by step |
+| **Assistant** | Chat with Chaos Concierge; every tool call is shown step by step, with latency and account changes per run |
 | **Missions** | Story, team roles, architecture and trust boundaries, mission cards, hints, flag submission, worksheet |
-| **Scoreboard** | Leaderboard, team totals, your evidence report and raw log downloads |
-| **Lab Console** | Vulnerable / hardened switch, resets, database schema, interaction log, facilitator tools |
+| **Scoreboard** | Leaderboard, team totals, evidence report, execution report and raw log downloads |
+| **Lab Console** | Vulnerable / hardened switch, resets, database schema, interaction log, facilitator tools (facilitator mode, presentation mode, run reports) |
 
 
 ## Tests

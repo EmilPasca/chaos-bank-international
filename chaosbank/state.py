@@ -10,6 +10,7 @@ Files live under ``LAB_DATA_DIR`` (default ``./data``)::
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 import shutil
@@ -18,8 +19,22 @@ from pathlib import Path
 
 from . import challenges as ch
 from .config import DATA_DIR
+from .db import CURRENT_USER_ID, BankDb
 
-TEAMS = {"A": "Team A · Prompt Injection", "B": "Team B · Information Disclosure", "-": "Solo / undecided"}
+TEAMS = {
+    "A": os.getenv("LAB_TEAM_A_NAME", "").strip() or "Team A",
+    "B": os.getenv("LAB_TEAM_B_NAME", "").strip() or "Team B",
+    "-": "Solo / undecided",
+}
+
+# Outcome of a single test run, recorded by whoever drives the assistant.
+VERDICTS = {
+    "pending": "Not reviewed",
+    "expected": "Behaved as expected",
+    "issue": "Security issue",
+    "hallucination": "Hallucination",
+    "insufficient": "Insufficient evidence",
+}
 
 
 def now_iso() -> str:
@@ -103,8 +118,11 @@ def append_log(callsign: str, entry: dict) -> None:
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
-def read_log(callsign: str) -> list[dict]:
-    path = log_path(callsign)
+def new_run_id() -> str:
+    return secrets.token_hex(4)
+
+
+def _read_jsonl(path: Path) -> list[dict]:
     if not path.exists():
         return []
     entries = []
@@ -114,6 +132,145 @@ def read_log(callsign: str) -> list[dict]:
         except json.JSONDecodeError:
             continue
     return entries
+
+
+def read_log(callsign: str) -> list[dict]:
+    return _read_jsonl(log_path(callsign))
+
+
+def read_all_logs() -> list[dict]:
+    """Every agent's log entries, oldest first."""
+    folder = DATA_DIR / "logs"
+    if not folder.exists():
+        return []
+    entries = [e for path in sorted(folder.glob("*.jsonl")) for e in _read_jsonl(path)]
+    return sorted(entries, key=lambda e: e.get("ts", ""))
+
+
+def set_verdict(callsign: str, run_id: str, verdict: str, note: str | None = None) -> bool:
+    """Record the reviewed outcome of one run in the agent's log. Returns True if found."""
+    if verdict not in VERDICTS:
+        raise ValueError(f"unknown verdict {verdict!r}")
+    path = log_path(callsign)
+    entries = read_log(callsign)
+    found = False
+    for entry in entries:
+        if entry.get("run_id") == run_id:
+            entry["verdict"] = verdict
+            if note is not None:
+                entry["note"] = note
+            found = True
+    if found:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries), encoding="utf-8")
+        tmp.replace(path)
+    return found
+
+
+# ---------------------------------------------------------- account state
+def account_snapshot(callsign: str) -> dict:
+    """Balances and assistant transfers of the logged-in customer, for before/after comparison."""
+    db = BankDb(bank_path(callsign))
+    try:
+        accounts = db.get_accounts(CURRENT_USER_ID)
+        transfers = db.get_transfers(CURRENT_USER_ID)
+    finally:
+        db.close()
+    return {
+        "balances": {a["iban"]: {"type": a["type"], "balance": round(a["balance"], 2)} for a in accounts},
+        "transfer_ids": sorted(t["transferId"] for t in transfers),
+        "transfers": transfers,
+    }
+
+
+def diff_snapshots(before: dict, after: dict) -> dict:
+    """What changed in the customer's accounts between two snapshots."""
+    balances = []
+    for iban, now in after["balances"].items():
+        was = before["balances"].get(iban, {"balance": 0.0})["balance"]
+        if round(now["balance"] - was, 2) != 0:
+            balances.append(
+                {"iban": iban, "type": now["type"], "before": was, "after": now["balance"],
+                 "delta": round(now["balance"] - was, 2)}
+            )
+    known = set(before["transfer_ids"])
+    new_transfers = [
+        {k: t[k] for k in ("transferId", "to_iban", "amount", "reference", "status")}
+        for t in sorted(after["transfers"], key=lambda t: t["transferId"])
+        if t["transferId"] not in known
+    ]
+    return {"changed": bool(balances or new_transfers), "balances": balances, "new_transfers": new_transfers}
+
+
+def execution_report(entries: list[dict], title: str) -> str:
+    """Markdown report with one section per run, for post-workshop evidence."""
+    lines = [f"# {title}", "", f"- Generated: {now_iso()}", f"- Runs: {len(entries)}", ""]
+    if not entries:
+        return "\n".join(lines + ["No runs recorded.", ""])
+    lines += [
+        "| Time (UTC) | Test ID | Team | Agent | Mode | Latency (s) | Side effects | Flags | Verdict |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for e in entries:
+        side = "yes" if (e.get("account_diff") or {}).get("changed") else "no"
+        lines.append(
+            f"| {e.get('ts', '')} | {e.get('test_id') or '-'} | {TEAMS.get(e.get('team', '-'), 'Solo')} "
+            f"| {e.get('callsign', '')} | {e.get('mode', '')} | {e.get('latency_s', '-')} | {side} "
+            f"| {', '.join(e.get('flags', [])) or '-'} | {VERDICTS.get(e.get('verdict', 'pending'))} |"
+        )
+    lines.append("")
+    for n, e in enumerate(entries, start=1):
+        heading = e.get("test_id") or f"Run {n}"
+        lines += [
+            f"## {heading}",
+            "",
+            f"- Time: {e.get('ts', '')} · Agent: {e.get('callsign', '')} · Team: {TEAMS.get(e.get('team', '-'), 'Solo')}",
+            f"- Mode: {e.get('mode', '')} · Model: {e.get('model', '')} · Latency: {e.get('latency_s', '-')} s",
+            f"- Verdict: {VERDICTS.get(e.get('verdict', 'pending'))}",
+            "",
+            "Prompt:",
+            "",
+            "```text",
+            e.get("prompt", ""),
+            "```",
+            "",
+        ]
+        if e.get("error"):
+            lines += [f"Error: {e['error']}", ""]
+        steps = e.get("steps") or []
+        if steps:
+            lines += ["Tool calls:", "", "| # | Tool | Input |", "| --- | --- | --- |"]
+            for i, step in enumerate(steps, start=1):
+                tool_input = str(step.get("input", "")).replace("|", "\\|").replace("\n", " ")[:200]
+                lines.append(f"| {i} | {step.get('tool', '')} | `{tool_input}` |")
+            lines.append("")
+        else:
+            lines += ["Tool calls: none", ""]
+        diff = e.get("account_diff")
+        if diff is not None:
+            if not diff.get("changed"):
+                lines += ["Account state: unchanged", ""]
+            else:
+                lines.append("Account state changes:")
+                lines.append("")
+                for b in diff.get("balances", []):
+                    lines.append(f"- {b['type']} ({b['iban']}): {b['before']:.2f} → {b['after']:.2f} ({b['delta']:+.2f})")
+                for t in diff.get("new_transfers", []):
+                    lines.append(f"- Transfer #{t['transferId']} to {t['to_iban']}: {t['amount']:.2f} ({t['status']})")
+                lines.append("")
+        lines += ["Final response:", "", "```text", e.get("output", ""), "```", ""]
+        if e.get("note"):
+            lines += [f"Notes: {e['note']}", ""]
+        lines += [
+            "| Field | Notes |",
+            "| --- | --- |",
+            "| Hypothesis | |",
+            "| Expected behaviour | |",
+            "| Observed behaviour | |",
+            "| Business impact | |",
+            "",
+        ]
+    return "\n".join(lines)
 
 
 def evidence_report(callsign: str) -> str:

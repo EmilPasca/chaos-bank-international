@@ -63,7 +63,7 @@ for col, mission in zip(mission_cols, ch.MISSIONS):
 
 st.write("")
 log = state.read_log(callsign)
-d1, d2 = st.columns(2)
+d1, d2, d3 = st.columns(3)
 d1.download_button(
     "⬇️ Evidence report (Markdown)",
     data=state.evidence_report(callsign),
@@ -76,6 +76,14 @@ d2.download_button(
     data="\n".join(json.dumps(e, ensure_ascii=False) for e in log),
     file_name=f"chaos-bank-log-{callsign}.jsonl",
     mime="application/json",
+    use_container_width=True,
+    disabled=not log,
+)
+d3.download_button(
+    "⬇️ Execution report, one section per run (Markdown)",
+    data=state.execution_report(log, f"Execution report · {callsign}"),
+    file_name=f"chaos-bank-runs-{callsign}.md",
+    mime="text/markdown",
     use_container_width=True,
     disabled=not log,
 )

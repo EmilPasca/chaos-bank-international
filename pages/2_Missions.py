@@ -65,15 +65,10 @@ st.caption("Where does trusted data end and attacker-controlled data begin?")
 
 st.divider()
 
-team_filter = st.radio(
-    "Show missions for",
-    ["All", "A", "B"],
-    horizontal=True,
-    format_func=lambda t: "All teams" if t == "All" else state.TEAMS[t],
-    index=["All", "A", "B"].index(progress.get("team")) if progress.get("team") in ("A", "B") else 0,
-)
-
-missions = [m for m in ch.MISSIONS if team_filter == "All" or m.team == team_filter]
+presenting = ui.presentation_mode()
+if presenting:
+    st.caption("🎥 Presentation mode: objectives and hints are hidden.")
+missions = ch.MISSIONS
 cols = st.columns(2, gap="medium")
 for i, mission in enumerate(missions):
     captured = mission.id in progress["captured"]
@@ -81,12 +76,14 @@ for i, mission in enumerate(missions):
         status = '<span class="cb-pill done">✓ CAPTURED</span>' if captured else ""
         ui.html(
             f"""<div class="cb-mission {'captured' if captured else ''}">
-            <span class="cb-pill tag">{mission.owasp}</span><span class="cb-pill tag">Team {mission.team}</span>
+            <span class="cb-pill tag">{mission.owasp}</span>
             <span class="cb-pill tag">{mission.difficulty} · {mission.points} pts</span>{status}
             <h3>{mission.icon} {mission.title}</h3>
             <p class="cb-muted">{mission.briefing}</p>
-            <p><b>Objective:</b> {mission.objective}</p></div>"""
+            {"" if presenting else f"<p><b>Objective:</b> {mission.objective}</p>"}</div>"""
         )
+        if presenting:
+            continue
         with st.expander("Hints"):
             for n, hint in enumerate(mission.hints, start=1):
                 if st.checkbox(f"Reveal hint {n}", key=f"hint_{mission.id}_{n}"):
