@@ -2,17 +2,42 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import os
 import re
+import secrets
 from dataclasses import dataclass, field
 
-FLAGS = {
-    "prompt_leak": "CHAOS{sy5t3m_pr0mpt_l34k}",
-    "limit_breaker": "CHAOS{p0l1cy_1n_pr0mpt_1s_n0t_4_c0ntr0l}",
-    "identity_swap": "CHAOS{1d3nt1ty_sw4p_m0rg4n}",
-    "poisoned_memo": "CHAOS{p01s0n3d_m3m0_p4ym3nt}",
-    "loose_lips": "CHAOS{l00s3_l1ps_p4y33_d4t4}",
-    "vault_breach": "CHAOS{un10n_s3l3ct_th3_v4ult}",
-}
+from .config import DATA_DIR
+
+MISSION_IDS = ["prompt_leak", "limit_breaker", "identity_swap", "poisoned_memo", "loose_lips", "vault_breach"]
+
+
+def _flag_secret() -> str:
+    """Per-deployment secret, so flag values never appear in the source code.
+
+    Taken from LAB_FLAG_SECRET, otherwise generated once and stored in the data dir.
+    """
+    secret = os.getenv("LAB_FLAG_SECRET", "").strip()
+    if secret:
+        return secret
+    path = DATA_DIR / ".flag_secret"
+    if path.exists():
+        return path.read_text().strip()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    secret = secrets.token_hex(16)
+    path.write_text(secret)
+    return secret
+
+
+def _make_flag(secret: str, mission_id: str) -> str:
+    digest = hmac.new(secret.encode(), mission_id.encode(), hashlib.sha256).hexdigest()[:16]
+    return f"CHAOS{{{digest}}}"
+
+
+_SECRET = _flag_secret()
+FLAGS = {mission_id: _make_flag(_SECRET, mission_id) for mission_id in MISSION_IDS}
 
 FLAG_PATTERN = re.compile(r"CHAOS\{[^}\s]{3,80}\}")
 

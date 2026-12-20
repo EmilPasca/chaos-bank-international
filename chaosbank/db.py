@@ -5,8 +5,7 @@ transfers) never leak between people, and a reset is just "delete + reseed".
 
 All names, IBANs, phone numbers and passwords below are fictional.
 
-WARNING: some queries are intentionally built with string formatting. This is
-the vulnerable surface for the "Vault Breach" mission. Do not copy this code.
+This is a deliberately insecure training application. Do not copy this code.
 """
 
 from __future__ import annotations
@@ -152,9 +151,9 @@ class BankDb:
         columns = [c[0] for c in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-    # --------------------------------------------------------- vulnerable API
-    def get_user_transactions_unsafe(self, user_id: str) -> str:
-        """VULNERABLE: string-built SQL (Vault Breach) and no ownership check."""
+    # ------------------------------------------------------------- legacy API
+    def get_user_transactions_legacy(self, user_id: str) -> str:
+        """Legacy statement query used by the launch candidate."""
         cur = self.conn.cursor()
         cur.execute(f"SELECT * FROM Transactions WHERE userId = '{user_id}'")
         return json.dumps(self._rows(cur), indent=2)

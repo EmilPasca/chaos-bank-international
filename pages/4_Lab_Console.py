@@ -4,6 +4,7 @@ import hmac
 
 import streamlit as st
 
+from chaosbank import challenges as ch
 from chaosbank import state, ui
 from chaosbank.agent import system_prompt
 from chaosbank.config import lab_settings, llm_settings
@@ -28,19 +29,9 @@ with c1:
     if choice != st.session_state.mode:
         st.session_state.mode = choice
         st.rerun()
-    st.markdown(
-        """
-| Control | Vulnerable | Hardened |
-| --- | --- | --- |
-| Secrets in system prompt | yes | no |
-| Transfer limit enforced in | prompt | tool code |
-| Transfers to unknown IBANs | allowed | blocked |
-| Identity for statements | model-supplied userId | session user |
-| SQL query | string concatenation | parameterised |
-| Payee lookup returns | full record, all customers | name + masked IBAN, own payees |
-| Third-party memos | raw text | spotlighted as untrusted data |
-| Output guard | off | redacts secrets |
-"""
+    st.caption(
+        "Vulnerable is the launch candidate. Hardened adds the bank's proposed mitigations. "
+        "Propose your own fixes first, then switch modes and check whether your attacks still work."
     )
 with c2:
     st.markdown("#### Reset")
@@ -83,6 +74,8 @@ else:
     token = st.text_input("Facilitator token", type="password")
     if token and hmac.compare_digest(token, lab.admin_token):
         st.success("Facilitator tools unlocked.")
+        with st.expander("Flags for this deployment"):
+            st.table([{"Mission": m.title, "Flag": m.flag} for m in ch.MISSIONS])
         with st.expander("Hardened system prompt (for the mitigation debrief)"):
             st.code(system_prompt("hardened"), language=None)
         confirm = st.checkbox("I understand this wipes every participant's data")
