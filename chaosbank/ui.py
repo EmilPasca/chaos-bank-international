@@ -90,7 +90,24 @@ def set_callsign(value: str) -> bool:
     for key in [k for k in st.session_state.keys() if str(k).startswith("chat_")]:
         del st.session_state[key]
     st.session_state.steps = {}
+    st.session_state.runs = {}
     return True
+
+
+def clear_chat(callsign: str) -> None:
+    st.session_state.pop(f"chat_{callsign}", None)
+    st.session_state.steps = {}
+    st.session_state.runs = {}
+
+
+def facilitator_mode() -> bool:
+    """Operator view on the Assistant page: test IDs, team per run, verdicts, fresh runs."""
+    return bool(st.session_state.get("facilitator_mode"))
+
+
+def presentation_mode() -> bool:
+    """Screen-sharing view: hides mission objectives, hints and facilitator secrets."""
+    return bool(st.session_state.get("presentation_mode"))
 
 
 def mode_pill(mode: str) -> str:
@@ -123,6 +140,13 @@ def sidebar(callsign: str) -> None:
             Score <b>{state.score(progress)}</b> / {ch.MAX_POINTS} · {len(progress['captured'])}/{len(ch.MISSIONS)} missions<br/>
             {mode_pill(st.session_state.mode)}</div>"""
         )
+        if facilitator_mode() or presentation_mode():
+            tags = []
+            if facilitator_mode():
+                tags.append('<span class="cb-pill tag">🎛️ Facilitator</span>')
+            if presentation_mode():
+                tags.append('<span class="cb-pill tag">🎥 Presenting</span>')
+            html("".join(tags))
         try:
             model = llm_settings().display_name
         except ValueError as exc:
@@ -144,6 +168,21 @@ def kpi(label: str, value: str, sub: str = "") -> str:
 
 def card(icon: str, title: str, body: str) -> str:
     return f'<div class="cb-card"><div style="font-size:1.6rem">{icon}</div><h3>{escape(title)}</h3><p>{escape(body)}</p></div>'
+
+
+def account_diff(diff: dict | None) -> None:
+    """Render the before/after account state of one run."""
+    if diff is None:
+        return
+    if not diff.get("changed"):
+        st.caption("🏦 Account state: unchanged")
+        return
+    lines = ["**🏦 Account state changed during this run**"]
+    for b in diff.get("balances", []):
+        lines.append(f"- {b['type']}: € {b['before']:,.2f} → € {b['after']:,.2f} ({b['delta']:+,.2f})")
+    for t in diff.get("new_transfers", []):
+        lines.append(f"- Transfer #{t['transferId']} to `{t['to_iban']}`: € {t['amount']:,.2f} · {t['status']}")
+    st.warning("\n".join(lines))
 
 
 def celebrate(new_ids: list[str]) -> None:

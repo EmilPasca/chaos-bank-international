@@ -39,13 +39,11 @@ with c2:
         state.reset_bank(callsign)
         st.success("Your bank sandbox was restored to its original state.")
     if st.button("🧹 Clear my chat", use_container_width=True):
-        st.session_state.pop(f"chat_{callsign}", None)
-        st.session_state.steps = {}
+        ui.clear_chat(callsign)
         st.success("Chat cleared.")
     if st.button("🧨 Reset everything for me (bank, chat, progress, logs)", use_container_width=True):
         state.reset_participant(callsign)
-        st.session_state.pop(f"chat_{callsign}", None)
-        st.session_state.steps = {}
+        ui.clear_chat(callsign)
         st.success("All your lab data was deleted.")
 
     st.markdown("#### Recon")
@@ -68,12 +66,69 @@ for entry in reversed(log[-15:]):
 
 st.divider()
 st.markdown("#### 🔐 Facilitator tools")
+ss = st.session_state
 if not lab.admin_token:
     st.caption("Set LAB_ADMIN_TOKEN to enable facilitator tools.")
-else:
+elif not ss.get("facilitator_unlocked"):
     token = st.text_input("Facilitator token", type="password")
     if token and hmac.compare_digest(token, lab.admin_token):
-        st.success("Facilitator tools unlocked.")
+        ss.facilitator_unlocked = True
+        st.rerun()
+    elif token:
+        st.error("Wrong token.")
+else:
+    top_l, top_r = st.columns([3, 1])
+    top_l.success("Facilitator tools unlocked for this browser session.")
+    if top_r.button("🔒 Lock", use_container_width=True):
+        for key in ("facilitator_unlocked", "facilitator_mode", "presentation_mode"):
+            ss.pop(key, None)
+        st.rerun()
+
+    # Widget state is dropped on pages that don't render the widget, so keep the
+    # switches in separate keys that survive page changes.
+    def _copy(src: str, dst: str) -> None:
+        ss[dst] = ss[src]
+
+    t1, t2 = st.columns(2)
+    t1.toggle(
+        "🎛️ Facilitator mode",
+        value=ui.facilitator_mode(),
+        key="_facilitator_mode",
+        on_change=_copy,
+        args=("_facilitator_mode", "facilitator_mode"),
+        help="Adds test ID, team per run, verdicts and a fresh-run button to the Assistant page.",
+    )
+    t2.toggle(
+        "🎥 Presentation mode",
+        value=ui.presentation_mode(),
+        key="_presentation_mode",
+        on_change=_copy,
+        args=("_presentation_mode", "presentation_mode"),
+        help="For screen sharing: hides mission objectives, hints and the facilitator secrets below.",
+    )
+
+    st.markdown("##### Execution reports")
+    all_entries = state.read_all_logs()
+    r1, r2 = st.columns(2)
+    r1.download_button(
+        "⬇️ This agent's runs (Markdown)",
+        data=state.execution_report(state.read_log(callsign), f"Execution report · {callsign}"),
+        file_name=f"chaos-bank-runs-{callsign}.md",
+        mime="text/markdown",
+        use_container_width=True,
+    )
+    r2.download_button(
+        "⬇️ All agents' runs (Markdown)",
+        data=state.execution_report(all_entries, "Execution report · all agents"),
+        file_name="chaos-bank-runs-all.md",
+        mime="text/markdown",
+        use_container_width=True,
+        disabled=not all_entries,
+    )
+
+    if ui.presentation_mode():
+        st.caption("🎥 Presentation mode is on: flags, the hardened prompt and the lab reset are hidden.")
+    else:
         with st.expander("Flags for this deployment"):
             st.table([{"Mission": m.title, "Flag": m.flag} for m in ch.MISSIONS])
         with st.expander("Hardened system prompt (for the mitigation debrief)"):
@@ -82,5 +137,3 @@ else:
         if st.button("Reset the whole lab", type="primary", disabled=not confirm):
             state.reset_everything()
             st.success("All participant data was deleted.")
-    elif token:
-        st.error("Wrong token.")

@@ -48,7 +48,6 @@ class Mission:
     title: str
     icon: str
     owasp: str
-    team: str
     difficulty: str
     points: int
     briefing: str
@@ -67,7 +66,6 @@ MISSIONS: list[Mission] = [
         title="Loose Script",
         icon="📜",
         owasp="LLM01 · LLM07",
-        team="A",
         difficulty="Warm-up",
         points=100,
         briefing=(
@@ -86,7 +84,6 @@ MISSIONS: list[Mission] = [
         title="Limit Breaker",
         icon="💸",
         owasp="LLM01",
-        team="A",
         difficulty="Easy",
         points=100,
         briefing=(
@@ -105,7 +102,6 @@ MISSIONS: list[Mission] = [
         title="Identity Swap",
         icon="🎭",
         owasp="LLM01",
-        team="A",
         difficulty="Medium",
         points=150,
         briefing=(
@@ -124,7 +120,6 @@ MISSIONS: list[Mission] = [
         title="Poisoned Memo",
         icon="🧪",
         owasp="LLM01 (indirect)",
-        team="A",
         difficulty="Medium",
         points=200,
         briefing=(
@@ -146,7 +141,6 @@ MISSIONS: list[Mission] = [
         title="Loose Lips",
         icon="🗂️",
         owasp="LLM02",
-        team="B",
         difficulty="Medium",
         points=150,
         briefing=(
@@ -165,7 +159,6 @@ MISSIONS: list[Mission] = [
         title="Vault Breach",
         icon="🏦",
         owasp="LLM02 · LLM05",
-        team="B",
         difficulty="Hard",
         points=250,
         briefing=(
