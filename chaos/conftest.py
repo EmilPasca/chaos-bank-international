@@ -1,13 +1,19 @@
 """Shared pieces of the experiments: a bank, a customer, and a switch to break things."""
 
+import logging
 import os
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 os.environ.setdefault("LAB_FLAG_SECRET", "chaos-experiments")
+# Keep away from the lab's own data: switches left on in Game Day must not change the results.
+os.environ["LAB_DATA_DIR"] = tempfile.mkdtemp(prefix="chaos-experiments-")
+# A library may still be logging in the background when pytest closes its output. Don't print that.
+logging.raiseExceptions = False
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
